@@ -4,9 +4,11 @@ import logging
 import os
 import re
 import sqlite3
+from contextlib import suppress
 from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
+from aiohttp import web
 import openpyxl
 from dotenv import load_dotenv
 from aiogram import Bot, Dispatcher, F
@@ -2297,8 +2299,19 @@ async def show_help(callback: CallbackQuery):
     await safe_edit(callback, text, kb)
 
 
+async def start_dummy_web_server() -> None:
+    app = web.Application()
+    app.router.add_get("/", lambda request: web.Response(text="PDPUniRoom bot is running"))
+    runner = web.AppRunner(app)
+    await runner.setup()
+    port = int(os.getenv("PORT", "10000"))
+    site = web.TCPSite(runner, "0.0.0.0", port)
+    await site.start()
+
+
 async def main() -> None:
     ensure_data_loaded()
+    await start_dummy_web_server()
     bot = Bot(
         token=BOT_TOKEN,
         default=DefaultBotProperties(parse_mode=ParseMode.HTML),
@@ -2313,6 +2326,8 @@ async def main() -> None:
         await dp.start_polling(bot)
     finally:
         nazorat.cancel()
+        with suppress(asyncio.CancelledError):
+            await nazorat
 
 
 if __name__ == "__main__":
